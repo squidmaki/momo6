@@ -1,0 +1,61 @@
+# MOMO6 public-scanner daily refresh.
+#
+# Each trading day after the US close, recompute the MOMO6 scan from fresh
+# Yahoo prices and commit the updated index.html + data/scan_data.json back
+# to main, so GitHub Pages redeploys automatically. No secrets, no PATs —
+# only the built-in GITHUB_TOKEN.
+#
+# Fail-safe by design: scripts/refresh_scan.py exits non-zero and writes
+# NOTHING if SPY can't be fetched or fewer than 450 tickers come back, so
+# a bad data day leaves the old scan live instead of publishing broken data.
+#
+# NOTE: this workflow needs "Read and write permissions" for Actions in
+# Settings > Actions > General > Workflow permissions. If the push step
+# fails with a 403, flip that setting and re-run.
+name: Refresh MOMO6 scan
+
+on:
+  schedule:
+    # Mon-Fri 22:00 UTC = 17:00 ET, after the US market close.
+    - cron: "0 22 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: momo6-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pandas numpy requests
+
+      - name: Refresh scan
+        run: |
+          python3 scripts/refresh_scan.py \
+            --index index.html \
+            --data data/scan_data.json \
+            --readme README.md
+
+      - name: Commit and push if the scan changed
+        run: |
+          git config user.name "MOMO6 Scanner"
+          git config user.email "momo6-scanner@users.noreply.github.com"
+          git add index.html data/scan_data.json README.md
+          if git diff --cached --quiet; then
+            echo "No new trading day — nothing to commit."
+          else
+            git commit -m "Refresh MOMO6 scan: $(date -u +%F)"
+            git push
+          fi
