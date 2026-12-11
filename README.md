@@ -30,6 +30,22 @@ The scanner shows each criterion as YES / NO, with the actual numbers, and the s
 
 Nothing is saved or tracked. Each visitor runs it alone.
 
+## Daily refresh
+
+Latest scan: 2026-12-11 — DO NOTHING (SPY $705.29 vs 200-day $733.24).
+
+This page is a snapshot that is refreshed every trading day by GitHub Actions
+(`.github/workflows/refresh-scan.yml`, Mon–Fri 22:00 UTC / 17:00 ET, after the
+US market close). The workflow runs `scripts/refresh_scan.py`, which fetches
+fresh S&P 500 prices from the Yahoo v8 chart API (Stooq fallback), recomputes
+the scan with the exact MOMO6 criteria above, and commits the updated
+`index.html` + `data/scan_data.json` back to `main` — GitHub Pages then
+redeploys automatically. If prices can't be fetched, or fewer than 450 of the
+~500 tickers come back, the workflow fails without changing anything, so a bad
+data day leaves the previous scan live instead of publishing broken data.
+The scan history in the page goes back to Jan 2023 (month-ends) plus daily
+scans from Nov 2026.
+
 ## Paper record
 
 The author's private paper-trade log (hypothetical $500, $0 real money) is tracked separately, monthly, vs SPY, pre-tax and after-tax. Latest: Month 0, Dec 10, 2026 — DO NOTHING, SPY $705.63 vs 200-day $733.14.

@@ -1,0 +1,414 @@
+#!/usr/bin/env python3
+"""MOMO6 public-scanner daily refresh.
+
+Recomputes MOMO6 scans for every trading day since the last scan in the
+embedded DATA blob and appends them to index.html (and data/scan_data.json).
+
+EXACT MOMO6 criteria (same as the backtested formula — do not "improve"):
+  * Universe: S&P 500 constituents as of 2026-12-10 (data/constituents.csv).
+  * Market gate: SPY close above its 200-day SMA, else buy nothing.
+  * Trend: price > 50-day SMA and > 200-day SMA, and 50-day > 200-day.
+  * Momentum: 12-1 return = close 22 trading days ago / close 253 trading
+    days ago - 1 (same definition as leaders_scanner.py indicators()).
+  * Pick: top 1 momentum name per GICS sector among trend-passing stocks,
+    then the top 6 of those by momentum. Max 1 per sector, max 6, equal weight.
+  * 52-week-high % and relative volume are INFO-ONLY: recorded, never gates.
+  * No profit-taking, no trailing stop, no dip buys, no fundamentals gate,
+    no day trading. A scan is a scan; the 365-day hold lives in the paper log.
+  * News/sentiment is NOT part of this scanner (the private paper log has a
+    separate flag-only news check).
+
+Data: Yahoo v8 chart API first (the source that worked in the backtests),
+Stooq as a per-ticker fallback. yfinance is deliberately NOT used: its crumb
+path times out / 429s from most environments and truncates history to ~3y.
+If Yahoo+Stooq fail for >10% of tickers, or SPY fails, the script exits
+non-zero WITHOUT touching index.html — the old scan stays live rather than
+publishing broken data.
+
+Usage:
+  python3 scripts/refresh_scan.py --index index.html --data data/scan_data.json
+  python3 scripts/refresh_scan.py --check-date 2026-12-10 --prices-dir <dir>
+      Recompute one date from local CSV price cache and diff it against the
+      embedded DATA (validation mode — writes nothing).
+"""
+import argparse
+import concurrent.futures
+import io
+import json
+import os
+import re
+import sys
+import time
+
+import numpy as np
+import pandas as pd
+import requests
+
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) MOMO6-Scanner/1.0"}
+START = "2024-01-01"  # enough history for 253-day momentum + 200-day SMA
+MIN_TICKERS = 450     # fail-safe: need at least this many tickers with data
+
+
+# ------------------------------------------------------------------- fetching
+def fetch_yahoo(ticker, start=START):
+    p1 = int(pd.Timestamp(start).timestamp())
+    p2 = int(pd.Timestamp("2030-01-01").timestamp())
+    url = (f"https://query2.finance.yahoo.com/v8/finance/chart/{ticker}"
+           f"?period1={p1}&period2={p2}&interval=1d&events=div,split")
+    last = None
+    for attempt in range(3):
+        try:
+            r = requests.get(url, headers=UA, timeout=30)
+            r.raise_for_status()
+            res = r.json()["chart"]["result"][0]
+            ts = res["timestamp"]
+            q = res["indicators"]["quote"][0]
+            adj = res["indicators"].get("adjclose", [{}])[0].get("adjclose")
+            close = adj if adj else q["close"]
+            df = pd.DataFrame({"Close": close, "Volume": q["volume"]},
+                              index=pd.to_datetime(ts, unit="s", utc=True).tz_convert(None))
+            df.index = df.index.normalize()
+            df = df.dropna(subset=["Close"])
+            if len(df) >= 254:
+                return df
+            raise RuntimeError(f"only {len(df)} rows")
+        except Exception as e:  # noqa: BLE001 - retry, then fall through
+            last = e
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"yahoo failed: {last}")
+
+
+def fetch_stooq(ticker):
+    import urllib.request
+    url = f"https://stooq.com/q/d/l/?s={ticker.lower()}.us&i=d"
+    req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        text = resp.read().decode()
+    if "<html" in text[:200].lower():
+        raise RuntimeError("stooq returned a bot-challenge page")
+    df = pd.read_csv(io.StringIO(text), parse_dates=["Date"], index_col="Date")
+    df = df[["Close", "Volume"]].dropna()
+    df.index = pd.to_datetime(df.index).normalize()
+    df = df.loc[START:]
+    if len(df) < 254:
+        raise RuntimeError(f"stooq only {len(df)} rows")
+    return df
+
+
+def fetch_one(ticker):
+    try:
+        return ticker, fetch_yahoo(ticker)
+    except Exception as e1:
+        try:
+            return ticker, fetch_stooq(ticker)
+        except Exception as e2:
+            print(f"  {ticker}: yahoo failed ({e1}); stooq failed ({e2})",
+                  file=sys.stderr)
+            return ticker, None
+
+
+def fetch_all(tickers):
+    dfs = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        for t, df in ex.map(fetch_one, tickers):
+            if df is not None:
+                dfs[t] = df
+    return dfs
+
+
+def load_prices_dir(prices_dir, tickers):
+    dfs = {}
+    for t in tickers:
+        path = os.path.join(prices_dir, f"{t}.csv")
+        if not os.path.exists(path):
+            continue
+        try:
+            df = pd.read_csv(path, parse_dates=["Date"], index_col="Date")
+            df.index = pd.to_datetime(df.index).normalize()
+            dfs[t] = df[["Close", "Volume"]].dropna(subset=["Close"])
+        except Exception:
+            continue
+    return dfs
+
+
+# ------------------------------------------------------------------ computing
+# NYSE holidays (full closures) 2024-2028, for month-end detection only.
+# A date is month-end if the next NYSE trading day falls in a new month.
+# This cannot be inferred from price history alone: history always ends on
+# the latest trading day, so "last day in the data" would wrongly mark
+# e.g. Dec 10 as month-end. Keep this list current when years roll over.
+NYSE_HOLIDAYS = {
+    "2024-01-01", "2024-01-15", "2024-02-19", "2024-03-29", "2024-05-27",
+    "2024-06-19", "2024-07-04", "2024-09-02", "2024-11-28", "2024-12-25",
+    "2025-01-01", "2025-01-09", "2025-01-20", "2025-02-17", "2025-04-18",
+    "2025-05-26", "2025-06-19", "2025-07-04", "2025-09-01", "2025-11-27",
+    "2025-12-25",
+    "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25",
+    "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+    "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
+    "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+    "2028-01-03", "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29",
+    "2028-06-19", "2028-07-04", "2028-09-04", "2028-11-23", "2028-12-25",
+}
+
+
+def is_last_trading_day_of_month(date):
+    d = pd.Timestamp(date) + pd.Timedelta(days=1)
+    while True:
+        if d.weekday() < 5 and d.strftime("%Y-%m-%d") not in NYSE_HOLIDAYS:
+            return d.month != pd.Timestamp(date).month
+        d += pd.Timedelta(days=1)
+
+
+def indicators_for(df, date):
+    """Indicators for one ticker as of `date` (last row <= date)."""
+    sub = df.loc[:date]
+    if len(sub) < 254:
+        # 254 rows is the minimum for 12-1 momentum (needs index -253).
+        # The embedded scans include tickers with 255 rows (e.g. Q on
+        # 2026-10-30), so the bar is 254, not 260.
+        return None
+    if (pd.Timestamp(date) - sub.index[-1]).days > 5:
+        return None  # stale — ticker hasn't traded in a week
+    c = sub["Close"]
+    price = float(c.iloc[-1])
+    sma50 = float(c.rolling(50).mean().iloc[-1])
+    sma200 = float(c.rolling(200).mean().iloc[-1])
+    mom = float(c.iloc[-22] / c.iloc[-253] - 1) * 100
+    pct52 = float(price / c.tail(252).max() * 100)
+    vol = sub["Volume"]
+    volr = float(vol.iloc[-1] / vol.rolling(50).mean().iloc[-1]) \
+        if vol.iloc[-1] == vol.iloc[-1] else float("nan")
+    trend = bool(price > sma50 and price > sma200 and sma50 > sma200)
+    # Keep full-precision momentum for ranking (ranks are computed on the
+    # unrounded value — ranking on the 1-decimal display value is off by 1
+    # whenever two stocks round to the same tenth). Display rounds to 1dp.
+    return {"price": round(price, 2), "mom": round(mom, 1), "mom_raw": mom,
+            "sma50": round(sma50, 2), "sma200": round(sma200, 2),
+            "pct52": round(pct52, 1), "volr": round(volr, 2), "trend": trend}
+
+
+def compute_scan(dfs, meta, sectors, date):
+    """One scan date. Returns (scan_dict, stocks_dict) or (None, None)."""
+    spy_df = dfs.get("SPY")
+    if spy_df is None or date not in set(spy_df.index):
+        return None, None
+    spy = indicators_for(spy_df, date)
+    gate = bool(spy["price"] > spy["sma200"])
+    spy_vs200 = round((spy["price"] / spy["sma200"] - 1) * 100, 2)
+
+    rows = {}
+    for t, df in dfs.items():
+        if t == "SPY":
+            continue
+        ind = indicators_for(df, date)
+        if ind is None:
+            continue
+        rows[t] = ind
+    passing = {t: v for t, v in rows.items() if v["trend"]}
+    # Momentum rank among trend-passing only (1 = highest momentum),
+    # computed on FULL-PRECISION momentum, distinct ranks in sorted order.
+    # (Validated: this reproduces the embedded Dec 10 / Nov 30 / Oct 30
+    # scans exactly. Ranking on the 1-decimal display value is off by 1
+    # whenever two stocks round to the same tenth.)
+    ranked = sorted(passing, key=lambda t: passing[t]["mom_raw"], reverse=True)
+    rank = {t: i + 1 for i, t in enumerate(ranked)}
+    by_sector = {}
+    for t in ranked:
+        by_sector.setdefault(sectors.get(t, "Unknown"), []).append(t)
+    sector_rank = {}
+    for sec, ts in by_sector.items():
+        for i, t in enumerate(ts):
+            sector_rank[t] = i + 1
+
+    leaders = []
+    for sec, ts in by_sector.items():
+        t = ts[0]
+        v = passing[t]
+        leaders.append({"t": t, "name": meta[t]["name"], "sector": sec,
+                        "price": v["price"], "mom": v["mom"],
+                        "sma50": v["sma50"], "sma200": v["sma200"],
+                        "pct52": v["pct52"], "volr": v["volr"],
+                        "rank": rank[t], "buy": False, "top6": False,
+                        "_mom_raw": v["mom_raw"]})
+    leaders.sort(key=lambda l: l["_mom_raw"], reverse=True)
+    for l in leaders:
+        del l["_mom_raw"]
+    would_be = [l["t"] for l in leaders[:6]]
+    top6 = would_be if gate else []
+    for l in leaders:
+        l["top6"] = l["t"] in would_be
+        l["buy"] = l["t"] in top6
+
+    stocks = {}
+    for t, v in rows.items():
+        stocks[t] = [v["price"], v["mom"], v["sma50"], v["sma200"],
+                     v["pct52"], v["volr"],
+                     rank.get(t), sector_rank.get(t), 1 if v["trend"] else 0]
+
+    is_month_end = is_last_trading_day_of_month(date)
+    scan = {"date": date.strftime("%Y-%m-%d"), "isMonthEnd": is_month_end,
+            "spy": spy["price"], "spy50": spy["sma50"], "spy200": spy["sma200"],
+            "gate": gate, "spyVs200": spy_vs200, "universe": len(rows),
+            "trendPass": len(passing), "leaders": leaders, "top6": top6,
+            "wouldBeTop6": would_be, "daily": True}
+    return scan, stocks
+
+
+# ------------------------------------------------------------------ DATA blob
+def load_data(index_path, data_path):
+    if data_path and os.path.exists(data_path):
+        with open(data_path) as f:
+            return json.load(f)
+    with open(index_path, encoding="utf-8") as f:
+        html = f.read()
+    m = re.search(r"var DATA = (\{.*?\});\nvar scans", html, re.S)
+    if not m:
+        raise RuntimeError("could not find var DATA blob in index.html")
+    return json.loads(m.group(1))
+
+
+def write_data(index_path, data_path, data):
+    blob = json.dumps(data, separators=(",", ":"))
+    with open(index_path, encoding="utf-8") as f:
+        html = f.read()
+    # Splice by span, not re.subn: the JSON blob contains \uXXXX escapes
+    # that re.subn would interpret as replacement-string escapes.
+    m = re.search(r"var DATA = \{.*?\};\nvar scans", html, re.S)
+    if not m:
+        raise RuntimeError("could not find var DATA blob in index.html")
+    new_html = html[:m.start()] + "var DATA = " + blob + ";\nvar scans" \
+        + html[m.end():]
+    with open(index_path, "w", encoding="utf-8") as f:
+        f.write(new_html)
+    if data_path:
+        with open(data_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, separators=(",", ":"))
+
+
+def load_universe(constituents_path, meta):
+    tickers, sectors = [], {}
+    with open(constituents_path, newline="", encoding="utf-8") as f:
+        import csv
+        for row in csv.DictReader(f):
+            sym = row["Symbol"].replace(".", "-")
+            tickers.append(sym)
+            sectors[sym] = row["GICS Sector"]
+    # meta (name/sector) is authoritative for names; fill any gaps from CSV
+    for t in tickers:
+        if t not in meta:
+            meta[t] = {"name": t, "sector": sectors.get(t, "Unknown")}
+    return tickers, sectors
+
+
+# ------------------------------------------------------------------------ main
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--index", default="index.html")
+    ap.add_argument("--data", default="data/scan_data.json")
+    ap.add_argument("--constituents", default="data/constituents.csv")
+    ap.add_argument("--prices-dir", default=None,
+                    help="use local CSV price cache instead of Yahoo (validation)")
+    ap.add_argument("--check-date", default=None,
+                    help="recompute one date and diff vs embedded DATA; writes nothing")
+    ap.add_argument("--readme", default=None,
+                    help="update the 'Latest scan:' line in README.md")
+    args = ap.parse_args()
+
+    data = load_data(args.index, args.data)
+    meta = data["meta"]
+    tickers, sectors = load_universe(args.constituents, meta)
+    last_date = max(s["date"] for s in data["scans"])
+    print(f"last scan in DATA: {last_date} ({len(data['scans'])} scans)")
+
+    if args.prices_dir:
+        dfs = load_prices_dir(args.prices_dir, tickers + ["SPY"])
+    else:
+        print(f"fetching {len(tickers) + 1} tickers from Yahoo v8 (Stooq fallback)...")
+        dfs = fetch_all(tickers + ["SPY"])
+    if "SPY" not in dfs:
+        print("FATAL: SPY fetch failed — leaving old scan in place", file=sys.stderr)
+        return 1
+    if len(dfs) - 1 < MIN_TICKERS:
+        print(f"FATAL: only {len(dfs) - 1} tickers fetched (< {MIN_TICKERS})"
+              " — leaving old scan in place", file=sys.stderr)
+        return 1
+    print(f"fetched {len(dfs) - 1} tickers + SPY")
+
+    if args.check_date:
+        date = pd.Timestamp(args.check_date)
+        scan, stocks = compute_scan(dfs, meta, sectors, date)
+        if scan is None:
+            print(f"no scan computable for {args.check_date}")
+            return 1
+        old = next((s for s in data["scans"] if s["date"] == args.check_date), None)
+        if old is None:
+            print(f"no existing scan for {args.check_date} to compare")
+            return 1
+        diffs = []
+        for k in old:
+            if old[k] != scan.get(k):
+                diffs.append(f"{k}: embedded={old[k]!r} recomputed={scan.get(k)!r}")
+        old_stocks = data["stocks"].get(args.check_date, {})
+        if old_stocks != stocks:
+            for t in sorted(set(old_stocks) | set(stocks)):
+                if old_stocks.get(t) != stocks.get(t):
+                    diffs.append(f"stocks[{t}]: embedded={old_stocks.get(t)!r} "
+                                 f"recomputed={stocks.get(t)!r}")
+        if diffs:
+            print(f"MISMATCH on {args.check_date} ({len(diffs)} diffs):")
+            for d in diffs[:20]:
+                print("  " + d)
+            return 1
+        print(f"EXACT MATCH on {args.check_date}: scan + {len(stocks)} stocks rows")
+        return 0
+
+    last_ts = pd.Timestamp(last_date)
+    spy_dates = sorted(d for d in dfs["SPY"].index if d > last_ts)
+    if not spy_dates:
+        print("no new trading days since last scan — nothing to do")
+        return 0
+    print(f"new trading days to add: {spy_dates[0].date()} .. {spy_dates[-1].date()} "
+          f"({len(spy_dates)} days)")
+    new_scans = []
+    for date in spy_dates:
+        scan, stocks = compute_scan(dfs, meta, sectors, date)
+        if scan is None:
+            print(f"  {date.date()}: no SPY row, skipped")
+            continue
+        if scan["universe"] < MIN_TICKERS or len(scan["leaders"]) < 10:
+            print(f"  {date.date()}: validation failed "
+                  f"(universe={scan['universe']}, leaders={len(scan['leaders'])})"
+                  " — aborting, old scan untouched", file=sys.stderr)
+            return 1
+        data["scans"].append(scan)
+        data["stocks"][scan["date"]] = stocks
+        new_scans.append(scan)
+        print(f"  {scan['date']}: gate={'OPEN' if scan['gate'] else 'SHUT'} "
+              f"SPY {scan['spy']} vs 200d {scan['spy200']} "
+              f"top6={scan['top6'] or scan['wouldBeTop6']}")
+    if not new_scans:
+        print("no scans added — nothing to do")
+        return 0
+    data["scans"].sort(key=lambda s: s["date"])
+    write_data(args.index, args.data, data)
+    latest = new_scans[-1]
+    print(f"wrote {len(new_scans)} new scan(s); latest {latest['date']}, "
+          f"gate {'OPEN' if latest['gate'] else 'SHUT'}")
+    if args.readme and os.path.exists(args.readme):
+        with open(args.readme, encoding="utf-8") as f:
+            readme = f.read()
+        line = (f"Latest scan: {latest['date']} — "
+                f"{'BUY THESE 6: ' + ', '.join(latest['top6']) if latest['top6'] else 'DO NOTHING'} "
+                f"(SPY ${latest['spy']} vs 200-day ${latest['spy200']}).")
+        readme, n = re.subn(r"^Latest scan:.*$", line, readme,
+                            count=1, flags=re.M)
+        if n == 1:
+            with open(args.readme, "w", encoding="utf-8") as f:
+                f.write(readme)
+            print("README latest-scan line updated")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
