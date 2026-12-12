@@ -415,6 +415,98 @@ def update_whipsaw_paragraph(index_path, data, as_of=None):
         return False
 
 
+
+# ------------------------------------------------------------ date strings
+# Every visible as-of / range / count string on the page is targeted by a
+# stable id anchor (like whipsaw-example) and rewritten from scan data on
+# every run, so the copy cannot go stale when a new scan lands. The JS
+# date hint needs no entry here: it computes its range from DATA at render
+# time. Provenance dates are deliberately NOT in this map: the constituent
+# list "as of Dec 2026" in the footer and the paper-record date in README
+# describe a fixed source, and rewriting them to the latest scan date
+# would make them false.
+def _fmt_full(date):
+    return pd.Timestamp(date).strftime("%b %-d, %Y")
+
+
+def _fmt_month(date):
+    return pd.Timestamp(date).strftime("%b %Y")
+
+
+def date_strings(data):
+    """Map of element id -> text for every auto-updated date string."""
+    scans = sorted(data["scans"], key=lambda s: s["date"])
+    if not scans:
+        raise ValueError("no scans")
+    daily = [s for s in scans if s.get("daily")]
+    month = [s for s in scans if s.get("isMonthEnd")]
+    if not daily or not month:
+        raise ValueError("daily or month-end scans missing")
+    latest = scans[-1]["date"]
+    daily_start, daily_end = daily[0]["date"], daily[-1]["date"]
+    start_label = (_fmt_short(daily_start)
+                   if daily_start[:4] == daily_end[:4]
+                   else _fmt_full(daily_start))
+    return {
+        "lede-through-date": _fmt_full(latest),
+        "asof-latest-date": f"{_fmt_full(latest)} close",
+        "asof-daily-range": f"{start_label} to {_fmt_full(daily_end)}",
+        "asof-daily-count": str(len(daily)),
+        "asof-month-range": (f"{_fmt_month(month[0]['date'])} to "
+                             f"{_fmt_month(month[-1]['date'])}"),
+        "footer-through-date": _fmt_full(latest),
+        "footer-daily-start": _fmt_full(daily_start),
+        "footer-latest-date": _fmt_short(latest),
+    }
+
+
+def update_date_strings(index_path, data):
+    """Rewrite the id-anchored date strings in index.html from scan data.
+
+    Non-blocking and all-or-nothing: if any anchor is missing or the
+    re-parse check fails, the file is left exactly as it was and False is
+    returned. It never raises.
+    """
+    try:
+        strings = date_strings(data)
+        with open(index_path, encoding="utf-8") as f:
+            html = f.read()
+        new_html = html
+        for element_id, text in strings.items():
+            pattern = re.compile(
+                r'(<(?P<tag>strong|b|span) id="' + re.escape(element_id)
+                + r'">)(.*?)(</(?P=tag)>)', re.S)
+            new_html, n = pattern.subn(
+                lambda m: m.group(1) + text + m.group(4), new_html, count=1)
+            if n != 1:
+                return False
+        # Re-parse check: every anchor must now hold exactly its text.
+        for element_id, text in strings.items():
+            check = re.search(
+                r'<(?:strong|b|span) id="' + re.escape(element_id)
+                + r'">(.*?)</(?:strong|b|span)>', new_html, re.S)
+            if not check or check.group(1) != text:
+                return False
+        if new_html != html:
+            with open(index_path, "w", encoding="utf-8") as f:
+                f.write(new_html)
+        return True
+    except Exception:
+        return False
+
+
+def update_text_step(index_path, data):
+    """All non-blocking copy updates. Each part is isolated: a failure in
+    one never blocks the other, and this never raises."""
+    results = {}
+    for name, fn in (("whipsaw paragraph", update_whipsaw_paragraph),
+                     ("date strings", update_date_strings)):
+        try:
+            results[name] = bool(fn(index_path, data))
+        except Exception:
+            results[name] = False
+    return results
+
 def load_universe(constituents_path, meta):
     tickers, sectors = [], {}
     with open(constituents_path, newline="", encoding="utf-8") as f:
@@ -501,12 +593,10 @@ def main():
     spy_dates = sorted(d for d in dfs["SPY"].index if d > last_ts)
     if not spy_dates:
         print("no new trading days since last scan — nothing to do")
-        # Text step only: refresh the whipsaw paragraph from existing data.
-        # Non-blocking; a failure here never changes the exit code.
-        try:
-            update_whipsaw_paragraph(args.index, data)
-        except Exception:
-            pass
+        # Text step only: refresh the whipsaw paragraph and the date
+        # strings from existing data. Non-blocking; a failure here never
+        # changes the exit code.
+        update_text_step(args.index, data)
         return 0
     print(f"new trading days to add: {spy_dates[0].date()} .. {spy_dates[-1].date()} "
           f"({len(spy_dates)} days)")
@@ -529,16 +619,15 @@ def main():
               f"top6={scan['top6'] or scan['wouldBeTop6']}")
     if not new_scans:
         print("no scans added — nothing to do")
+        update_text_step(args.index, data)
         return 0
     data["scans"].sort(key=lambda s: s["date"])
     write_data(args.index, args.data, data)
-    # Text step runs AFTER scan data has landed, in its own try/except.
-    # It can never return non-zero or abort the workflow.
-    try:
-        if update_whipsaw_paragraph(args.index, data):
-            print("whipsaw paragraph updated")
-    except Exception:
-        pass
+    # Text step runs AFTER scan data has landed, each part in its own
+    # try/except. It can never return non-zero or abort the workflow.
+    for name, ok in update_text_step(args.index, data).items():
+        if ok:
+            print(f"{name} updated")
     latest = new_scans[-1]
     print(f"wrote {len(new_scans)} new scan(s); latest {latest['date']}, "
           f"gate {'OPEN' if latest['gate'] else 'SHUT'}")

@@ -192,8 +192,8 @@ h2,.verdict-word{font-family:"IBM Plex Mono",ui-monospace,monospace}
   <header class="intro">
     <div class="kicker">MOMO6 · Momentum, top 6</div>
     <h1>What would MOMO6 buy?</h1>
-    <p class="lede">MOMO6 ranks the S&amp;P 500 by 12-month momentum, takes the strongest stock in each sector, and buys the <strong>top 6</strong>, but only if the overall market is healthy. If it is not, the answer that day is <strong>buy nothing and check again at the next close</strong>. You can run this check any day you are ready to start. Prices are updated each trading day after the close, through <strong>Dec 11, 2026</strong>. Nothing here tracks anyone&rsquo;s purchases.</p>
-    <div class="asof"><span>Latest prices: <b>Dec 11, 2026 close</b></span><span>Daily checks: <b>Nov 2 to Dec 11, 2026</b> (29 trading days)</span><span>Month-end history: <b>Jan 2023 to Nov 2026</b></span></div>
+    <p class="lede">MOMO6 ranks the S&amp;P 500 by 12-month momentum, takes the strongest stock in each sector, and buys the <strong>top 6</strong>, but only if the overall market is healthy. If it is not, the answer that day is <strong>buy nothing and check again at the next close</strong>. You can run this check any day you are ready to start. Prices are updated each trading day after the close, through <strong id="lede-through-date">Dec 11, 2026</strong>. Nothing here tracks anyone&rsquo;s purchases.</p>
+    <div class="asof"><span>Latest prices: <b id="asof-latest-date">Dec 11, 2026 close</b></span><span>Daily checks: <b id="asof-daily-range">Nov 2 to Dec 11, 2026</b> (<span id="asof-daily-count">29</span> trading days)</span><span>Month-end history: <b id="asof-month-range">Jan 2023 to Nov 2026</b></span></div>
   </header>
 
   <div class="controls" id="scanner">
@@ -302,7 +302,7 @@ h2,.verdict-word{font-family:"IBM Plex Mono",ui-monospace,monospace}
   </section>
 
   <footer class="foot">
-    <p><strong>Method.</strong> Momentum = price 21 trading days before the scan &divide; price 252 trading days before, minus 1. Averages are simple moving averages of adjusted closing prices. &ldquo;% of 52-week high&rdquo; and volume vs. its 50-day average are shown for context only. They are <em>not</em> MOMO6 buy gates. The universe is the S&amp;P 500 constituent list as of Dec 2026 (about 500 names with price history) applied to every scan date, so earlier scans include some companies that joined the index later. That is a survivorship bias that flatters historical results. Prices are updated each trading day after the close, through Dec 11, 2026, including every trading day from Nov 2, 2026 for the daily checks. This page does not fetch live prices. Treat the latest check as of Dec 11, not as a live price. Daily and month-end scans use identical criteria; only the entry date differs, and only month-end entries were backtested.</p>
+    <p><strong>Method.</strong> Momentum = price 21 trading days before the scan &divide; price 252 trading days before, minus 1. Averages are simple moving averages of adjusted closing prices. &ldquo;% of 52-week high&rdquo; and volume vs. its 50-day average are shown for context only. They are <em>not</em> MOMO6 buy gates. The universe is the S&amp;P 500 constituent list as of Dec 2026 (about 500 names with price history) applied to every scan date, so earlier scans include some companies that joined the index later. That is a survivorship bias that flatters historical results. Prices are updated each trading day after the close, through <span id="footer-through-date">Dec 11, 2026</span>, including every trading day from <span id="footer-daily-start">Nov 2, 2026</span> for the daily checks. This page does not fetch live prices. Treat the latest check as of <span id="footer-latest-date">Dec 11</span>, not as a live price. Daily and month-end scans use identical criteria; only the entry date differs, and only month-end entries were backtested.</p>
   </footer>
 </main>
 
@@ -333,6 +333,11 @@ function fmtMonth(iso){
   var p = iso.split("-");
   var d = new Date(Date.UTC(+p[0], +p[1]-1, +p[2]));
   return d.toLocaleDateString("en-US",{month:"short",year:"numeric",timeZone:"UTC"});
+}
+function fmtDay(iso){
+  var p = iso.split("-");
+  var d = new Date(Date.UTC(+p[0], +p[1]-1, +p[2]));
+  return d.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
 }
 function holdUntil(iso){
   var p = iso.split("-");
@@ -570,9 +575,16 @@ function render(){
   var pos = idx.indexOf(current);
   document.getElementById("modeDaily").setAttribute("aria-pressed", mode === "daily" ? "true" : "false");
   document.getElementById("modeMonth").setAttribute("aria-pressed", mode === "month" ? "true" : "false");
+  var dailyScans = scans.filter(function(s){ return s.daily; });
+  var monthScans = scans.filter(function(s){ return s.isMonthEnd; });
+  var dailyStart = dailyScans.length ? dailyScans[0].date : scans[0].date;
+  var dailyEnd = dailyScans.length ? dailyScans[dailyScans.length - 1].date : scans[scans.length - 1].date;
+  var dailyStartLabel = dailyStart.slice(0, 4) === dailyEnd.slice(0, 4) ? fmtDay(dailyStart) : fmtDate(dailyStart);
+  var monthStart = monthScans.length ? monthScans[0].date : scans[0].date;
+  var monthEnd = monthScans.length ? monthScans[monthScans.length - 1].date : scans[scans.length - 1].date;
   document.getElementById("dateHint").innerHTML = mode === "daily"
-    ? "Daily mode: the fresh-start answer at each day&rsquo;s close (Nov 2 to Dec 11, 2026). Starting mid-month is fine if you&rsquo;re ready. See &ldquo;Daily or monthly?&rdquo; below."
-    : "Month-end mode: the official cadence the backtest and paper log use, Jan 2023 to Nov 2026.";
+    ? "Daily mode: the fresh-start answer at each day&rsquo;s close (" + dailyStartLabel + " to " + fmtDate(dailyEnd) + "). Starting mid-month is fine if you&rsquo;re ready. See &ldquo;Daily or monthly?&rdquo; below."
+    : "Month-end mode: the official cadence the backtest and paper log use, " + fmtMonth(monthStart) + " to " + fmtMonth(monthEnd) + ".";
   populateSelect();
   document.getElementById("dateSelect").value = String(current);
   document.getElementById("prevBtn").disabled = pos <= 0;
