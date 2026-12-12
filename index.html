@@ -192,14 +192,14 @@ h2,.verdict-word{font-family:"IBM Plex Mono",ui-monospace,monospace}
   <header class="intro">
     <div class="kicker">MOMO6 · Momentum, top 6</div>
     <h1>What would MOMO6 buy?</h1>
-    <p class="lede">It&rsquo;s built to be scanned <strong>any day you&rsquo;re ready to start</strong> — this snapshot carries daily closes through <strong>Dec 10, 2026</strong>. MOMO6 ranks the S&amp;P 500 by 12-month momentum, takes the strongest stock in each sector, and buys the <strong>top 6</strong> — but only if the overall market is healthy. If it isn&rsquo;t, the answer that day is <strong>buy nothing and check again at the next close</strong>. Nothing here tracks anyone&rsquo;s purchases.</p>
-    <div class="asof"><span>Latest prices: <b>Dec 10, 2026 close</b></span><span>Daily checks: <b>Nov 2 – Dec 10, 2026</b> (28 trading days)</span><span>Month-end history: <b>Jan 2023 – Nov 2026</b></span></div>
+    <p class="lede">MOMO6 ranks the S&amp;P 500 by 12-month momentum, takes the strongest stock in each sector, and buys the <strong>top 6</strong>, but only if the overall market is healthy. If it is not, the answer that day is <strong>buy nothing and check again at the next close</strong>. You can run this check any day you are ready to start. Prices are updated each trading day after the close, through <strong>Dec 11, 2026</strong>. Nothing here tracks anyone&rsquo;s purchases.</p>
+    <div class="asof"><span>Latest prices: <b>Dec 11, 2026 close</b></span><span>Daily checks: <b>Nov 2 to Dec 11, 2026</b> (29 trading days)</span><span>Month-end history: <b>Jan 2023 to Nov 2026</b></span></div>
   </header>
 
   <div class="controls" id="scanner">
     <div class="mode-toggle" role="group" aria-label="Scan type">
-      <button type="button" id="modeDaily" aria-pressed="true">Daily check — start any day</button>
-      <button type="button" id="modeMonth" aria-pressed="false">Month-end — official cadence</button>
+      <button type="button" id="modeDaily" aria-pressed="true">Daily check: start any day</button>
+      <button type="button" id="modeMonth" aria-pressed="false">Month-end: official cadence</button>
     </div>
     <div class="field">
       <label for="dateSelect">Scan date</label>
@@ -208,12 +208,12 @@ h2,.verdict-word{font-family:"IBM Plex Mono",ui-monospace,monospace}
         <select id="dateSelect" aria-label="Scan date"></select>
         <button class="nav-btn" id="nextBtn" type="button" aria-label="Next scan date">&rarr;</button>
       </div>
-      <div class="hint" id="dateHint">Daily mode: the fresh-start answer at each day&rsquo;s close. Starting mid-month is fine if you&rsquo;re ready — see &ldquo;Daily or monthly?&rdquo; below for the catch.</div>
+      <div class="hint" id="dateHint">Daily mode: the fresh-start answer at each day&rsquo;s close. Starting mid-month is fine if you&rsquo;re ready. See &ldquo;Daily or monthly?&rdquo; below.</div>
     </div>
     <div class="field">
       <label for="amountInput">Your amount, if starting fresh</label>
       <div class="amount-row"><span>$</span><input id="amountInput" type="number" min="0" step="50" value="600" inputmode="decimal"></div>
-      <div class="hint">Just for sizing math — split equally across the 6. Nothing is saved or tracked.</div>
+      <div class="hint">For sizing only. The amount is split equally across the 6. Nothing is saved or tracked.</div>
     </div>
   </div>
 
@@ -235,22 +235,22 @@ h2,.verdict-word{font-family:"IBM Plex Mono",ui-monospace,monospace}
   </section>
 
   <section aria-labelledby="dailyHeading">
-    <h2 id="dailyHeading">Daily or monthly? You&rsquo;re half right</h2>
-    <p class="section-sub">Scanning daily is exactly right for someone <em>starting</em>. It is exactly wrong for someone <em>already holding</em>. The difference is what the scan is allowed to make you do.</p>
+    <h2 id="dailyHeading">Daily or monthly?</h2>
+    <p class="section-sub">Daily scans serve two different purposes. For someone starting, they give the entry date. For someone already holding, they are for review only. The difference is what the scan is allowed to make you do.</p>
     <div class="lanes">
-      <div class="lane yes-lane"><span class="pill yes">YES — SCAN DAILY</span><h3>Starting fresh, ready today</h3><p>Don&rsquo;t wait for month-end just because the calendar says so. If today&rsquo;s close shows the gate open, <strong>today&rsquo;s six are your six</strong> — buy equal weight and hold 365 days from <em>your</em> buy date. If the gate is shut, wait and check the next close. One honest caveat: the backtest entered at month-ends, so a mid-month start is a <strong>timing variant that wasn&rsquo;t tested</strong> — the criteria are identical, only your start date moves.</p></div>
-      <div class="lane no-lane"><span class="pill no">NO — LOOK, DON&rsquo;T TRADE</span><h3>Already holding MOMO6</h3><p>Daily scans must not trigger anything: no swapping into a shinier six, no dip-buying a favourite, no selling because the gate flickered shut. That churn is what testing kept punishing. Look as often as you like — <strong>act only when a slot frees up after its 365 days</strong>.</p></div>
-      <div class="lane"><span class="pill info">MONTH-END</span><h3>The official record</h3><p>MOMO6&rsquo;s paper log still trades at <strong>month-end only</strong>, so its live record stays comparable to the backtest. That&rsquo;s bookkeeping discipline, not a rule that you personally must start on the 30th. Your start date is yours; the formula doesn&rsquo;t care which Tuesday it was.</p></div>
+      <div class="lane yes-lane"><span class="pill yes">YES: SCAN DAILY</span><h3>Starting fresh, ready today</h3><p>If today&rsquo;s close shows the gate open, <strong>today&rsquo;s six are your six</strong>. Buy equal weight and hold 365 days from your buy date. If the gate is shut, wait and check the next close. Note that the backtest entered at month-ends, so a mid-month start is a <strong>timing variant that was not tested</strong>. The criteria are identical. Only your start date moves.</p></div>
+      <div class="lane no-lane"><span class="pill no">NO: LOOK, DON&rsquo;T TRADE</span><h3>Already holding MOMO6</h3><p>Daily scans must not trigger any trades: no swapping into a different six, no buying a dip, and no selling because the gate closed. Testing showed that trading on daily changes reduced returns. Look as often as you like. <strong>Act only when a slot frees up after its 365 days</strong>.</p></div>
+      <div class="lane"><span class="pill info">MONTH-END</span><h3>The official record</h3><p>MOMO6&rsquo;s paper log still trades at <strong>month-end only</strong>, so its live record stays comparable to the backtest. That is a record keeping choice, not a rule that you must start on the 30th. Your start date is yours.</p></div>
     </div>
     <div class="risk">
       <h3>Why not just watch for the perfect day?</h3>
-      <p>Because the gate whipsaws. In this snapshot it shut on <strong>Nov 19</strong>, reopened for the <strong>Nov 30</strong> month-end and Dec 1&ndash;3, then shut again <strong>Dec 4</strong> — three flips in about two weeks. Scanning daily to <em>start</em> is sensible; scanning daily to <em>time</em> the perfect entry, or to react to every flip, turns a one-decision-a-year formula into day trading with extra steps. Pick your start, use closing prices (never intraday), commit, and then let the 365-day hold do its job.</p>
+      <p id="whipsaw-example">Because the gate whipsaws. As of Dec 11: the gate flipped 3 times in the last 30 days. It shut on Nov 19, reopened on Nov 30, and shut again on Dec 4, and has stayed shut since. Scanning daily to start is sensible. Scanning daily to time the perfect entry, or to react to every flip, turns a once a year decision into frequent trading. Pick your start, use closing prices (never intraday), commit, and then let the 365-day hold do its job.</p>
     </div>
   </section>
 
   <section aria-labelledby="leadersHeading">
     <h2 id="leadersHeading">Sector leaders</h2>
-    <p class="section-sub">The strongest trend-passing stock in each sector, ranked by momentum. Only the top 6 become buys — one per sector, so no single industry can fill the portfolio. Tap any leader to check it below.</p>
+    <p class="section-sub">The strongest trend-passing stock in each sector, ranked by momentum. Only the top 6 become buys, one per sector, so no single industry can fill the portfolio. Tap any leader to check it below.</p>
     <div class="leader-list" id="leaderList"></div>
   </section>
 
@@ -259,7 +259,7 @@ h2,.verdict-word{font-family:"IBM Plex Mono",ui-monospace,monospace}
     <p class="section-sub">See exactly which MOMO6 criteria a stock passes or fails on the selected scan date.</p>
     <div class="checker">
       <form class="check-row" id="checkForm">
-        <input id="tickerInput" type="text" list="tickerList" placeholder="Ticker or company — e.g. NVDA" autocomplete="off" aria-label="Ticker or company">
+        <input id="tickerInput" type="text" list="tickerList" placeholder="Ticker or company, e.g. $NVDA" autocomplete="off" aria-label="Ticker or company">
         <datalist id="tickerList"></datalist>
         <button class="primary" type="submit">Check</button>
       </form>
@@ -269,29 +269,40 @@ h2,.verdict-word{font-family:"IBM Plex Mono",ui-monospace,monospace}
 
   <section aria-labelledby="whenHeading">
     <h2 id="whenHeading">Month-end history: what was a buy, and when</h2>
-    <p class="section-sub">Each month-end&rsquo;s fresh-start answer — the official cadence the backtest and paper log use. Tap one to load its full scan above. A &ldquo;no buy&rdquo; month means SPY was below its 200-day average, so MOMO6 stayed in cash no matter how strong individual stocks looked.</p>
+    <p class="section-sub">Each month-end&rsquo;s fresh-start answer, using the official cadence the backtest and paper log use. Tap one to load its full scan above. A &ldquo;no buy&rdquo; month means SPY was below its 200-day average, so MOMO6 stayed in cash no matter how strong individual stocks looked.</p>
     <div class="timeline" id="timeline"></div>
   </section>
 
   <section aria-labelledby="rulesHeading">
     <h2 id="rulesHeading">How to use MOMO6 yourself</h2>
-    <p class="section-sub">The whole formula, in order. It is deliberately boring: scan on the day you&rsquo;re ready to start, six equal positions, then a year of doing nothing.</p>
+    <p class="section-sub">The whole formula, in order. Scan on the day you are ready to start, take six equal positions, then hold for a year.</p>
     <div class="rules">
-      <div class="rule"><span class="step">01 · MARKET GATE</span><h3>Is SPY above its 200-day average?</h3><p>If not, <strong>buy nothing and stay in cash</strong> — even if individual stocks look great. This single rule is MOMO6&rsquo;s crash brake.</p></div>
+      <div class="rule"><span class="step">01 · MARKET GATE</span><h3>Is SPY above its 200-day average?</h3><p>If not, <strong>buy nothing and stay in cash</strong>, even if individual stocks look great. This rule keeps the strategy out of the market during downtrends.</p></div>
       <div class="rule"><span class="step">02 · TREND</span><h3>Is the stock itself in an uptrend?</h3><p>Price above its <strong>50-day and 200-day</strong> averages, and the 50-day above the 200-day. Anything else is cut before ranking.</p></div>
-      <div class="rule"><span class="step">03 · RANK</span><h3>Rank by 12&ndash;1 momentum</h3><p>How much the stock rose over the past 12 months, <strong>skipping the most recent month</strong> (which tends to snap back). Past strength is the entire bet.</p></div>
-      <div class="rule"><span class="step">04 · PICK SIX</span><h3>Top 1 per sector, then top 6</h3><p>Take each sector&rsquo;s leader, then the <strong>six strongest leaders</strong>, equal weight. This scanner assumes you&rsquo;re starting fresh with all six slots empty; if you already hold MOMO6 positions inside their year, those slots stay locked and you&rsquo;d buy fewer — or none.</p></div>
-      <div class="rule"><span class="step">05 · HOLD</span><h3>Hold 365 days. No exits.</h3><p>No stop-loss, no selling on a dip, no taking profit at +100% or +200%, no swapping into next month&rsquo;s shinier six. In testing, <strong>every one of those &ldquo;improvements&rdquo; hurt</strong> — the edge comes from letting a few explosive winners run for a full year. After day 365, normal exits resume.</p></div>
-      <div class="rule"><span class="step">06 · REPEAT</span><h3>Refill free slots, then stop touching it</h3><p>When a position passes day 365, scan again — that day, whatever day it is — and refill the <strong>free slot</strong> if the gate is open. The rest of the time, daily scans are look-only: some days the gate blocks everything, and some days you&rsquo;ll watch a better-looking six go by while yours are locked. That opportunity cost is built into the design.</p></div>
+      <div class="rule"><span class="step">03 · RANK</span><h3>Rank by 12-1 momentum</h3><p>How much the stock rose over the past 12 months, <strong>skipping the most recent month</strong> (which tends to snap back). Past strength is the entire bet.</p></div>
+      <div class="rule"><span class="step">04 · PICK SIX</span><h3>Top 1 per sector, then top 6</h3><p>Take each sector&rsquo;s leader, then the <strong>six strongest leaders</strong>, equal weight. This scanner assumes you are starting fresh with all six slots empty. If you already hold MOMO6 positions inside their year, those slots stay locked and you would buy fewer, or none.</p></div>
+      <div class="rule"><span class="step">05 · HOLD</span><h3>Hold 365 days. No exits.</h3><p>No stop-loss, no selling on a dip, no taking profit at +100% or +200%, and no swapping into next month&rsquo;s six. In testing, <strong>every one of those &ldquo;improvements&rdquo; reduced returns</strong>. The edge comes from letting a few large winners run for a full year. After day 365, normal exits resume.</p></div>
+      <div class="rule"><span class="step">06 · REPEAT</span><h3>Refill free slots, then stop touching it</h3><p>When a position passes day 365, scan again that day and refill the <strong>free slot</strong> if the gate is open. The rest of the time, daily scans are look-only. Some days the gate blocks everything, and some days you will watch a better-looking six go by while yours are locked. That opportunity cost is part of the design.</p></div>
     </div>
     <div class="risk">
       <h3>Read this before using it with real money</h3>
-      <p>MOMO6 is an experimental, paper-stage idea — not financial advice. Momentum means buying what has already risen a lot, and it can fall hard and fast: in backtesting this formula&rsquo;s worst peak-to-trough drop was about <strong>&minus;46%</strong>, worse than the broad market&rsquo;s. A handful of huge winners carried the backtest, so a few unlucky picks change everything. Taxes matter too — big winning years in a taxable account mean a big tax bill. Do your own research, and never put money you can&rsquo;t afford to lose into a six-stock momentum portfolio.</p>
+      <p>MOMO6 is an experimental, paper-stage idea. It is not financial advice. Momentum means buying what has already risen a lot, and it can fall hard and fast: in backtesting this formula&rsquo;s worst peak-to-trough drop was about <strong>&minus;46%</strong>, worse than the broad market&rsquo;s. A handful of huge winners carried the backtest, so a few unlucky picks change everything. Taxes matter too. Big winning years in a taxable account mean a big tax bill. Do your own research, and never put money you can&rsquo;t afford to lose into a six-stock momentum portfolio.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="faqHeading">
+    <h2 id="faqHeading">Frequently asked questions</h2>
+    <p class="section-sub">These answers describe how sizing would work if someone funded a test. The scanner is paper-stage. Nothing here is funded, recommended, or live.</p>
+    <div class="rules">
+      <div class="rule"><h3>Why buy a stock that is already up a lot? Isn&rsquo;t that buying high?</h3><p>You are not buying it because it is up. You are buying it because it is still in a confirmed uptrend. MOMO6 ranks stocks by 12-month momentum, then requires price above its 50-day and 200-day averages, with the 50-day above the 200-day. The bet is that strong trends tend to continue. RSI is not part of the formula, and being near a 52-week high does not disqualify a stock. Most people wait for a dip that never comes, or buy the dip in something falling for a reason. The honest catch: you will buy some tops. The 365-day hold is what makes it work anyway. You do not sell the dip, you do not take profit at +100 percent, you let the few large winners run for a full year, and those carry the losers. Worst peak-to-trough drop in backtesting was about -46 percent, worse than the market, and a handful of huge winners carried the result.</p></div>
+      <div class="rule"><h3>Do I split my $500 evenly 6 ways?</h3><p>Yes, if you are starting fresh. $500 split evenly is $83.33 per stock, equal weight, max 6, one per sector. Fractional shares make that exact split possible. Only if the gate is open and there are 6 to buy. If SPY is below its 200-day average that month, it is $0 and all $500 stays in cash. If you already hold some MOMO6 positions, you only buy the free slots. A slot inside its 365 days stays locked.</p></div>
+      <div class="rule"><h3>If I add money, do I split it evenly and dollar-cost average in?</h3><p>New money does not go into what you already hold, and it does not buy dips. It sits as cash until a slot frees up after its 365 days, or a month-end has a free slot. Then it goes into the new pick for that slot, sized to roughly one sixth of the portfolio at that time. If two slots free the same month, split the new money evenly between those two new picks. Never top up an existing position to rebalance it.</p></div>
+      <div class="rule"><h3>If I add $100 every month, doesn&rsquo;t that defeat the 1-year rule?</h3><p>Yes, if you put $100 into the same names every month. The 1-year rule is per position, per lot. Buy a name on Jan 31 and you cannot touch it until Jan 31 next year. Buying more of the same name monthly gives you 12 different lots with 12 different clocks, and after a year you would be selling a little every month and buying a little every month. That is a rolling monthly strategy, not a hold-for-a-year strategy. It also breaks the other rules: you would be buying when the gate might be shut, buying names that might not be top 6 anymore, and adding to positions instead of buying only into free slots. The $100 a month is a contribution schedule, not a buying schedule. The money goes in as cash, sits there, and is only deployed when a slot actually frees up, into that one new pick, with its own fresh 365-day clock.</p></div>
     </div>
   </section>
 
   <footer class="foot">
-    <p><strong>Method.</strong> Momentum = price 21 trading days before the scan &divide; price 252 trading days before, minus 1. Averages are simple moving averages of adjusted closing prices. &ldquo;% of 52-week high&rdquo; and volume vs. its 50-day average are shown for context only — they are <em>not</em> MOMO6 buy gates. The universe is the S&amp;P 500 constituent list as of Dec 2026 (about 500 names with price history) applied to every scan date, so earlier scans include some companies that joined the index later — a survivorship bias that flatters historical results. Prices are a snapshot through the Dec 10, 2026 close, including every trading day from Nov 2, 2026 for the daily checks; this page does not fetch live prices, so a scan after Dec 10 needs refreshed data — treat the latest check as &ldquo;as of Dec 10,&rdquo; not live. Daily and month-end scans use identical criteria; only the entry date differs, and only month-end entries were backtested.</p>
+    <p><strong>Method.</strong> Momentum = price 21 trading days before the scan &divide; price 252 trading days before, minus 1. Averages are simple moving averages of adjusted closing prices. &ldquo;% of 52-week high&rdquo; and volume vs. its 50-day average are shown for context only. They are <em>not</em> MOMO6 buy gates. The universe is the S&amp;P 500 constituent list as of Dec 2026 (about 500 names with price history) applied to every scan date, so earlier scans include some companies that joined the index later. That is a survivorship bias that flatters historical results. Prices are updated each trading day after the close, through Dec 11, 2026, including every trading day from Nov 2, 2026 for the daily checks. This page does not fetch live prices. Treat the latest check as of Dec 11, not as a live price. Daily and month-end scans use identical criteria; only the entry date differs, and only month-end entries were backtested.</p>
   </footer>
 </main>
 
@@ -344,13 +355,13 @@ function renderVerdict(scan){
   var word = scan.gate ? "BUY THESE 6" : "DO NOTHING";
   var sub;
   if (scan.gate && mode === "daily" && !scan.isMonthEnd){
-    sub = "Starting fresh at the <strong>" + fmtDate(scan.date) + "</strong> close, today&rsquo;s six are below — <strong>" + money0(amt/6) + " each</strong> on a " + money0(amt) + " start. If you&rsquo;re ready, you don&rsquo;t have to wait for month-end; hold 365 days from your buy date, until <strong>" + holdUntil(scan.date) + "</strong>. The official MOMO6 record still enters at month-end, so a mid-month start is a timing variant the backtest didn&rsquo;t test.";
+    sub = "Starting fresh at the <strong>" + fmtDate(scan.date) + "</strong> close, today&rsquo;s six are below. <strong>" + money0(amt/6) + " each</strong> on a " + money0(amt) + " start. You do not have to wait for month-end. Hold 365 days from your buy date, until <strong>" + holdUntil(scan.date) + "</strong>. The official MOMO6 record still enters at month-end, so a mid-month start is a timing variant the backtest didn&rsquo;t test.";
   } else if (scan.gate){
-    sub = "Starting fresh at the <strong>" + fmtDate(scan.date) + "</strong> close, MOMO6 buys the six sector leaders below, equal weight — <strong>" + money0(amt/6) + " each</strong> on a " + money0(amt) + " start — then holds each for 365 days, until <strong>" + holdUntil(scan.date) + "</strong>, no matter what.";
+    sub = "Starting fresh at the <strong>" + fmtDate(scan.date) + "</strong> close, MOMO6 buys the six sector leaders below, equal weight. <strong>" + money0(amt/6) + " each</strong> on a " + money0(amt) + " start, then holds each for 365 days, until <strong>" + holdUntil(scan.date) + "</strong>, no matter what.";
   } else if (mode === "daily"){
-    sub = "At the <strong>" + fmtDate(scan.date) + "</strong> close the market gate is shut, so a fresh start buys <strong>nothing today</strong> and stays in cash — all " + money0(amt) + " of it. Check again at the next close; don&rsquo;t chase intraday flips. The six below are the leaders it <em>would</em> buy if the gate were open.";
+    sub = "At the <strong>" + fmtDate(scan.date) + "</strong> close the market gate is shut, so a fresh start buys <strong>nothing today</strong> and stays in cash, all " + money0(amt) + " of it. Check again at the next close. Do not chase intraday flips. The six below are the leaders it <em>would</em> buy if the gate were open.";
   } else {
-    sub = "At the <strong>" + fmtDate(scan.date) + "</strong> close the market gate is shut, so MOMO6 buys <strong>nothing</strong> and stays in cash — all " + money0(amt) + " of it. The six below are the leaders it <em>would</em> have bought; they are not buys.";
+    sub = "At the <strong>" + fmtDate(scan.date) + "</strong> close the market gate is shut, so MOMO6 buys <strong>nothing</strong> and stays in cash, all " + money0(amt) + " of it. The six below are the leaders it <em>would</em> have bought; they are not buys.";
   }
   var pillLabel = mode === "daily"
     ? ("DAILY CHECK" + (scan.isMonthEnd ? " · ALSO MONTH-END" : "") + " · " + fmtDate(scan.date).toUpperCase())
@@ -370,9 +381,9 @@ function renderVerdict(scan){
       '<div class="verdict-word">' + word + '</div>' +
       '<p class="verdict-sub">' + sub + '</p>' +
     '</div>' +
-    '<div class="gate-box"><div class="glabel">Market gate — SPY vs. its 200-day average</div>' +
+    '<div class="gate-box"><div class="glabel">Market gate: SPY vs. its 200-day average</div>' +
       '<div class="gate-nums">SPY ' + money(scan.spy) + '<br>200-day ' + money(scan.spy200) + ' &nbsp;(' + pct(scan.spyVs200) + ')</div>' +
-      '<span class="pill ' + (scan.gate ? "yes" : "no") + '">' + (scan.gate ? "YES — GATE OPEN" : "NO — GATE SHUT") + '</span>' +
+      '<span class="pill ' + (scan.gate ? "yes" : "no") + '">' + (scan.gate ? "YES: GATE OPEN" : "NO: GATE SHUT") + '</span>' +
       '<div class="gate-meter"><div class="gate-track"><div class="gate-zero"></div>' +
       '<div class="gate-fill ' + (scan.gate ? "open" : "shut") + '" style="left:' + fillLeft + '%;width:' + fillWidth + '%"></div></div>' +
       '<div class="gate-scale"><span>-10%</span><span>200-day</span><span>+10%</span></div></div>' +
@@ -381,7 +392,7 @@ function renderVerdict(scan){
       frow("S&amp;P 500 scanned", scan.universe) +
       frow("Pass the trend test", scan.trendPass) +
       frow("Sector leaders", scan.leaders.length) +
-      frow(scan.gate ? "Buys — equal weight, 365 days" : "Buys — gate shut, stay in cash", scan.gate ? 6 : 0, scan.gate ? "final" : "blocked-final") +
+      frow(scan.gate ? "Buys: equal weight, 365 days" : "Buys: gate shut, stay in cash", scan.gate ? 6 : 0, scan.gate ? "final" : "blocked-final") +
     '</div>';
 }
 
@@ -389,20 +400,20 @@ function renderSix(scan){
   var amt = amount();
   document.getElementById("sixHeading").textContent = scan.gate ? "The six buys" : "Blocked: the would-be six";
   document.getElementById("sixSub").innerHTML = scan.gate
-    ? "Ranked by 12&ndash;1 momentum. Each one is its sector&rsquo;s strongest trend-passing stock. Buy at the " + fmtDate(scan.date) + " close, hold until " + holdUntil(scan.date) + "."
-    : "These six pass every stock-level test and lead their sectors — but the market gate overrides them. MOMO6 does not buy them on " + fmtDate(scan.date) + ".";
-  document.getElementById("sixSub").innerHTML += " Momentum bars are log-scaled, so one runaway winner doesn&rsquo;t flatten the rest.";
+    ? "Ranked by 12-1 momentum. Each one is its sector&rsquo;s strongest trend-passing stock. Buy at the " + fmtDate(scan.date) + " close, hold until " + holdUntil(scan.date) + "."
+    : "These six pass every stock-level test and lead their sectors, but the market gate overrides them. MOMO6 does not buy them on " + fmtDate(scan.date) + ".";
+  document.getElementById("sixSub").innerHTML += " Momentum bars are log-scaled, so one large winner does not flatten the rest.";
   var six = scan.leaders.filter(function(l){ return l.top6; });
   var maxMom = scan.leaders.length ? scan.leaders[0].mom : 0;
   document.getElementById("sixCards").innerHTML = six.map(function(l, i){
     var alloc = scan.gate
-      ? "Put in <b>" + money0(amt/6) + "</b> &asymp; <b>" + (l.price ? (amt/6/l.price).toFixed(2) : "0") + " shares</b> at " + money(l.price) + "<br>Hold until <b>" + holdUntil(scan.date) + "</b> — no early exits."
-      : "<b>$0 — do not buy.</b> Stay in cash while SPY is below its 200-day average.";
+      ? "Put in <b>" + money0(amt/6) + "</b> &asymp; <b>" + (l.price ? (amt/6/l.price).toFixed(2) : "0") + " shares</b> at " + money(l.price) + "<br>Hold until <b>" + holdUntil(scan.date) + "</b>. No early exits."
+      : "<b>$0. Do not buy.</b> Stay in cash while SPY is below its 200-day average.";
     return '<article class="card ' + (scan.gate ? "is-buy" : "is-blocked") + '">' +
       '<div class="rank">#' + (i+1) + ' of 6 · momentum rank ' + l.rank + ' of ' + scan.trendPass + ' trend-passing</div>' +
-      '<div class="ticker">' + esc(l.t) + '</div>' +
+      '<div class="ticker">$' + esc(l.t) + '</div>' +
       '<div class="co-name">' + esc(l.name) + '</div><div class="sector">' + esc(l.sector) + '</div>' +
-      '<div class="mom"><span class="big">' + pct(l.mom) + '</span><span class="lab">12&ndash;1 momentum</span>' + momBar(l.mom, maxMom) + '</div>' +
+      '<div class="mom"><span class="big">' + pct(l.mom) + '</span><span class="lab">12-1 momentum</span>' + momBar(l.mom, maxMom) + '</div>' +
       '<ul class="checks">' +
         '<li><span>Price above 50-day</span><span class="val">' + money(l.price) + ' vs ' + money(l.sma50) + '</span><span class="pill yes">YES</span></li>' +
         '<li><span>Price above 200-day</span><span class="val">' + money(l.price) + ' vs ' + money(l.sma200) + '</span><span class="pill yes">YES</span></li>' +
@@ -422,18 +433,18 @@ function renderLeaders(scan){
       : (l.top6 ? '<span class="pill no">BLOCKED</span>' : '<span class="pill neutral">LEADER</span>');
     return '<button type="button" class="leader" data-ticker="' + esc(l.t) + '">' +
       '<span class="rank">#' + (i+1) + '</span>' +
-      '<span><span class="lt">' + esc(l.t) + '</span> ' + badge +
+      '<span><span class="lt">$' + esc(l.t) + '</span> ' + badge +
       '<span class="lm" style="display:block">' + esc(l.name) + ' · ' + esc(l.sector) + '<br>' +
       money(l.price) + ' · ' + (l.pct52 != null ? l.pct52.toFixed(0) + '% of 52-wk high' : '') +
       (l.volr != null ? ' · volume ' + l.volr.toFixed(2) + '&times; average' : '') + '</span>' + momBar(l.mom, maxMom) + '</span>' +
-      '<span class="lright">' + pct(l.mom) + '<small>12&ndash;1 momentum</small></span>' +
+      '<span class="lright">' + pct(l.mom) + '<small>12-1 momentum</small></span>' +
     '</button>';
   }).join("");
   var btns = document.querySelectorAll(".leader");
   for (var i = 0; i < btns.length; i++){
     btns[i].addEventListener("click", function(){
       checkedTicker = this.getAttribute("data-ticker");
-      document.getElementById("tickerInput").value = checkedTicker;
+      document.getElementById("tickerInput").value = "$" + checkedTicker;
       renderCheck(scans[current]);
       document.getElementById("checkHeading").scrollIntoView({behavior:"smooth", block:"start"});
     });
@@ -453,7 +464,7 @@ function renderCheck(scan){
   var row = (stocks[scan.date] || {})[t];
   var m = meta[t];
   if (!row || !m){
-    el.innerHTML = '<p class="empty">No price history for &ldquo;' + esc(t) + '&rdquo; in this snapshot. Try an S&amp;P 500 ticker like NVDA, AAPL, or XOM.</p>';
+    el.innerHTML = '<p class="empty">No price history for &ldquo;$' + esc(t) + '&rdquo; here. Try an S&amp;P 500 ticker like $NVDA, $AAPL, or $XOM.</p>';
     return;
   }
   var price = row[0], mom = row[1], sma50 = row[2], sma200 = row[3], pct52 = row[4], volr = row[5],
@@ -461,27 +472,27 @@ function renderCheck(scan){
   var leader = null;
   scan.leaders.forEach(function(l){ if (l.t === t) leader = l; });
   var verdict, vclass;
-  if (leader && leader.buy){ verdict = "BUY — in the top 6"; vclass = "yes"; }
-  else if (leader && leader.top6){ verdict = "BLOCKED — would-be buy, market gate shut"; vclass = "no"; }
+  if (leader && leader.buy){ verdict = "BUY: in the top 6"; vclass = "yes"; }
+  else if (leader && leader.top6){ verdict = "BLOCKED: would-be buy, market gate shut"; vclass = "no"; }
   else if (leader){ verdict = "Sector leader, but outside the top 6"; vclass = "info"; }
   else if (trend){ verdict = "Passes trend, not its sector's leader"; vclass = "info"; }
-  else { verdict = "Fails the trend test — not a candidate"; vclass = "no"; }
+  else { verdict = "Fails the trend test. Not a candidate"; vclass = "no"; }
   el.innerHTML =
-    '<div class="check-head"><div><div class="ticker">' + esc(t) + '</div>' +
+    '<div class="check-head"><div><div class="ticker">$' + esc(t) + '</div>' +
     '<div class="co-name">' + esc(m.name) + '</div><div class="sector">' + esc(m.sector) + ' · as of ' + fmtDate(scan.date) + '</div></div>' +
     '<span class="pill ' + vclass + '">' + verdict + '</span></div>' +
     '<ul class="criteria">' +
       criteriaRow("1. Market gate open?", "SPY " + money(scan.spy) + " vs. its 200-day average " + money(scan.spy200) + " (" + pct(scan.spyVs200) + "). If this is NO, nothing is a buy.", scan.gate) +
       criteriaRow("2. Price above its 50-day average?", money(price) + " vs. " + money(sma50) + ".", price > sma50) +
       criteriaRow("3. Price above its 200-day average?", money(price) + " vs. " + money(sma200) + ".", price > sma200) +
-      criteriaRow("4. 50-day above 200-day?", money(sma50) + " vs. " + money(sma200) + " — the long-term uptrend check.", sma50 > sma200) +
-      criteriaRow("5. Strong 12–1 momentum?", pct(mom) + " over 12 months skipping the last month" +
-        (rank ? " — rank #" + rank + " of " + scan.trendPass + " trend-passing stocks, #" + sectorRank + " in " + esc(m.sector) + "." : ". It isn't ranked because it failed the trend test above."),
+      criteriaRow("4. 50-day above 200-day?", money(sma50) + " vs. " + money(sma200) + ". This is the long-term uptrend check.", sma50 > sma200) +
+      criteriaRow("5. Strong 12-1 momentum?", pct(mom) + " over 12 months skipping the last month" +
+        (rank ? ". Rank #" + rank + " of " + scan.trendPass + " trend-passing stocks, #" + sectorRank + " in " + esc(m.sector) + "." : ". It is not ranked because it failed the trend test above."),
         trend ? true : false) +
       criteriaRow("6. Sector leader in the top 6?", leader
-        ? (leader.top6 ? "Yes — it leads " + esc(m.sector) + " and makes the six." : "It leads " + esc(m.sector) + ", but five other sectors' leaders have stronger momentum, so it misses the six.")
-        : "No — another " + esc(m.sector) + " stock leads the sector on this date.", !!(leader && leader.top6)) +
-      criteriaRow("Context only: near its 52-week high?", (pct52 != null ? pct52.toFixed(1) + "% of its 52-week high" : "—") +
+        ? (leader.top6 ? "Yes. It leads " + esc(m.sector) + " and makes the six." : "It leads " + esc(m.sector) + ", but five other sectors' leaders have stronger momentum, so it misses the six.")
+        : "No. Another " + esc(m.sector) + " stock leads the sector on this date.", !!(leader && leader.top6)) +
+      criteriaRow("Context only: near its 52-week high?", (pct52 != null ? pct52.toFixed(1) + "% of its 52-week high" : "Not available") +
         (volr != null ? "; volume " + volr.toFixed(2) + "&times; its 50-day average." : ".") +
         " MOMO6 does not gate on either number.", null) +
     '</ul>';
@@ -505,7 +516,7 @@ function renderChart(){
     var h = Math.max(2, Math.abs(sc.spyVs200) / maxAbs * (plotH / 2));
     var x = padL + k * slot + (slot - barW) / 2;
     var y = sc.spyVs200 >= 0 ? zeroY - h : zeroY;
-    svg += '<rect class="chart-bar ' + (sc.gate ? "open" : "shut") + (idx[k] === current ? " selected" : "") + '" data-i="' + idx[k] + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2"><title>' + fmtDate(sc.date) + ': SPY ' + pct(sc.spyVs200) + ' vs 200-day — gate ' + (sc.gate ? "open" : "shut") + '</title></rect>';
+    svg += '<rect class="chart-bar ' + (sc.gate ? "open" : "shut") + (idx[k] === current ? " selected" : "") + '" data-i="' + idx[k] + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2"><title>' + fmtDate(sc.date) + ': SPY ' + pct(sc.spyVs200) + ' vs 200-day. Gate ' + (sc.gate ? "open" : "shut") + '</title></rect>';
   });
   svg += '<text class="chart-lab" x="' + padL + '" y="' + (H - 8) + '">' + fmtDate(list[0].date) + '</text>';
   svg += '<text class="chart-lab" text-anchor="end" x="' + (W - padR) + '" y="' + (H - 8) + '">' + fmtDate(list[list.length - 1].date) + '</text>';
@@ -514,7 +525,7 @@ function renderChart(){
   document.getElementById("gateChart").innerHTML = svg;
   var sel = scans[current];
   var openCount = list.filter(function(sc){ return sc.gate; }).length;
-  document.getElementById("chartCap").innerHTML = "Selected: <strong>" + fmtDate(sel.date) + "</strong> — SPY " + pct(sel.spyVs200) + " vs. its 200-day average, gate <strong>" + (sel.gate ? "open" : "shut") + "</strong>. The gate was open on " + openCount + " of these " + list.length + " " + (mode === "daily" ? "trading days" : "month-ends") + ".";
+  document.getElementById("chartCap").innerHTML = "Selected: <strong>" + fmtDate(sel.date) + "</strong>. SPY " + pct(sel.spyVs200) + " vs. its 200-day average, gate <strong>" + (sel.gate ? "open" : "shut") + "</strong>. The gate was open on " + openCount + " of these " + list.length + " " + (mode === "daily" ? "trading days" : "month-ends") + ".";
   var bars = document.querySelectorAll(".chart-bar");
   for (var b = 0; b < bars.length; b++){
     bars[b].addEventListener("click", function(){ selectScan(+this.getAttribute("data-i")); });
@@ -529,7 +540,7 @@ function renderTimeline(){
     html += '<button type="button" class="tl-btn' + (i === current ? " selected" : "") + '" data-i="' + i + '">' +
       '<span class="d">' + fmtMonth(s.date) +
       '<span class="pill ' + (s.gate ? "yes" : "no") + '">' + (s.gate ? "BUY 6" : "NO BUY") + '</span></span>' +
-      '<span class="picks">' + (s.gate ? s.top6.join(" · ") : "Cash — SPY " + pct(s.spyVs200) + " vs. 200-day") + '</span>' +
+      '<span class="picks">' + (s.gate ? s.top6.map(function(t){ return '$' + t; }).join(" · ") : "Cash. SPY " + pct(s.spyVs200) + " vs. 200-day") + '</span>' +
     '</button>';
   }
   document.getElementById("timeline").innerHTML = html;
@@ -560,8 +571,8 @@ function render(){
   document.getElementById("modeDaily").setAttribute("aria-pressed", mode === "daily" ? "true" : "false");
   document.getElementById("modeMonth").setAttribute("aria-pressed", mode === "month" ? "true" : "false");
   document.getElementById("dateHint").innerHTML = mode === "daily"
-    ? "Daily mode: the fresh-start answer at each day&rsquo;s close (Nov 2 – Dec 10, 2026 in this snapshot). Starting mid-month is fine if you&rsquo;re ready — see &ldquo;Daily or monthly?&rdquo; below for the catch."
-    : "Month-end mode: the official cadence the backtest and paper log use, Jan 2023 – Nov 2026.";
+    ? "Daily mode: the fresh-start answer at each day&rsquo;s close (Nov 2 to Dec 11, 2026). Starting mid-month is fine if you&rsquo;re ready. See &ldquo;Daily or monthly?&rdquo; below."
+    : "Month-end mode: the official cadence the backtest and paper log use, Jan 2023 to Nov 2026.";
   populateSelect();
   document.getElementById("dateSelect").value = String(current);
   document.getElementById("prevBtn").disabled = pos <= 0;
@@ -603,13 +614,13 @@ function setMode(m){
   });
   var dl = document.getElementById("tickerList");
   dl.innerHTML = DATA.tickers.map(function(t){
-    return '<option value="' + esc(t) + '">' + esc(meta[t] ? meta[t].name : "") + '</option>';
+    return '<option value="$' + esc(t) + '">' + esc(meta[t] ? meta[t].name : "") + '</option>';
   }).join("");
-  document.getElementById("tickerInput").value = checkedTicker;
+  document.getElementById("tickerInput").value = "$" + checkedTicker;
   document.getElementById("checkForm").addEventListener("submit", function(e){
     e.preventDefault();
-    var raw = document.getElementById("tickerInput").value.trim().toUpperCase();
-    var token = raw.split(/[\s—]+/)[0];
+    var raw = document.getElementById("tickerInput").value.trim().toUpperCase().replace(/^\$/, "");
+    var token = raw.split(/[\s]+/)[0];
     if (meta[token]) { checkedTicker = token; }
     else {
       var found = null;

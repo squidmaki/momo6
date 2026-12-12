@@ -4,7 +4,7 @@
 Recomputes MOMO6 scans for every trading day since the last scan in the
 embedded DATA blob and appends them to index.html (and data/scan_data.json).
 
-EXACT MOMO6 criteria (same as the backtested formula — do not "improve"):
+EXACT MOMO6 criteria (same as the backtested formula. Do not "improve"):
   * Universe: S&P 500 constituents as of 2026-12-10 (data/constituents.csv).
   * Market gate: SPY close above its 200-day SMA, else buy nothing.
   * Trend: price > 50-day SMA and > 200-day SMA, and 50-day > 200-day.
@@ -22,14 +22,14 @@ Data: Yahoo v8 chart API first (the source that worked in the backtests),
 Stooq as a per-ticker fallback. yfinance is deliberately NOT used: its crumb
 path times out / 429s from most environments and truncates history to ~3y.
 If Yahoo+Stooq fail for >10% of tickers, or SPY fails, the script exits
-non-zero WITHOUT touching index.html — the old scan stays live rather than
+non-zero WITHOUT touching index.html. The old scan stays live rather than
 publishing broken data.
 
 Usage:
   python3 scripts/refresh_scan.py --index index.html --data data/scan_data.json
   python3 scripts/refresh_scan.py --check-date 2026-12-10 --prices-dir <dir>
       Recompute one date from local CSV price cache and diff it against the
-      embedded DATA (validation mode — writes nothing).
+      embedded DATA (validation mode. Writes nothing).
 """
 import argparse
 import concurrent.futures
@@ -169,7 +169,7 @@ def indicators_for(df, date):
         # 2026-10-30), so the bar is 254, not 260.
         return None
     if (pd.Timestamp(date) - sub.index[-1]).days > 5:
-        return None  # stale — ticker hasn't traded in a week
+        return None  # stale: ticker hasn't traded in a week
     c = sub["Close"]
     price = float(c.iloc[-1])
     sma50 = float(c.rolling(50).mean().iloc[-1])
@@ -181,7 +181,7 @@ def indicators_for(df, date):
         if vol.iloc[-1] == vol.iloc[-1] else float("nan")
     trend = bool(price > sma50 and price > sma200 and sma50 > sma200)
     # Keep full-precision momentum for ranking (ranks are computed on the
-    # unrounded value — ranking on the 1-decimal display value is off by 1
+    # unrounded value: ranking on the 1-decimal display value is off by 1
     # whenever two stocks round to the same tenth). Display rounds to 1dp.
     return {"price": round(price, 2), "mom": round(mom, 1), "mom_raw": mom,
             "sma50": round(sma50, 2), "sma200": round(sma200, 2),
@@ -286,6 +286,135 @@ def write_data(index_path, data_path, data):
             json.dump(data, f, separators=(",", ":"))
 
 
+# ------------------------------------------------------- whipsaw paragraph
+# Option 1 (data-driven), mitigated per the spec in
+# ~/workspace/goals/public-momo6-scanner/files/whipsaw-option1-spec-DRAFT.md:
+# fixed sentence frames only, no free prose; the text step runs AFTER
+# write_data() has landed new scan data, inside its own try/except, and can
+# never return non-zero or abort the workflow. The paragraph is targeted by
+# its stable id="whipsaw-example" anchor, never by a text regex.
+GENERIC_WHIPSOW = (
+    "Because the gate whipsaws. The gate can change direction several times "
+    "in a few weeks. Scanning daily to start is sensible. Scanning daily to "
+    "time the perfect entry, or to react to every flip, turns a once a year "
+    "decision into frequent trading. Pick your start, use closing prices "
+    "(never intraday), commit, and then let the 365-day hold do its job."
+)
+WHIPSOW_TAIL = (
+    " Scanning daily to start is sensible. Scanning daily to time the perfect "
+    "entry, or to react to every flip, turns a once a year decision into "
+    "frequent trading. Pick your start, use closing prices (never intraday), "
+    "commit, and then let the 365-day hold do its job."
+)
+
+
+def _fmt_short(date):
+    return pd.Timestamp(date).strftime("%b %-d")
+
+
+def whipsaw_sentence(scans, as_of=None):
+    """Build the whipsaw paragraph for the scan window ending at as_of.
+
+    scans: list of scan dicts with 'date' (ISO) and 'gate' (bool).
+    as_of: ISO date string (default: latest scan date). Returns the full
+    paragraph text (plain text, no HTML tags except none). Only three
+    shapes exist: >=2 flips lists the flips (max 3), exactly 1 flip states
+    it, 0 flips / any data gap falls back to GENERIC_WHIPSOW. Never prints
+    "flipped 0 times".
+    """
+    scans = sorted(scans, key=lambda s: s["date"])
+    if not scans:
+        return GENERIC_WHIPSOW
+    latest = pd.Timestamp(as_of) if as_of else pd.Timestamp(scans[-1]["date"])
+    window_start = latest - pd.Timedelta(days=30)
+    window = [s for s in scans
+              if window_start <= pd.Timestamp(s["date"]) <= latest]
+    if not window:
+        return GENERIC_WHIPSOW
+    # Gap fallback: consecutive scans >4 calendar days apart, or the latest
+    # scan more than 4 days old (normal Fri->Mon is 3 days).
+    if (latest - pd.Timestamp(window[-1]["date"])).days > 4:
+        return GENERIC_WHIPSOW
+    for a, b in zip(window, window[1:]):
+        if (pd.Timestamp(b["date"]) - pd.Timestamp(a["date"])).days > 4:
+            return GENERIC_WHIPSOW
+    flips = []  # (date, "shut"|"reopened")
+    for prev, cur in zip(window, window[1:]):
+        if cur["gate"] != prev["gate"]:
+            flips.append((cur["date"], "reopened" if cur["gate"] else "shut"))
+    asof = _fmt_short(latest)
+    if len(flips) >= 2:
+        listed = flips[-3:]
+        parts = []
+        for idx, (d, direction) in enumerate(listed):
+            verb = "shut on" if direction == "shut" else "reopened on"
+            if idx > 0 and direction == "shut":
+                verb = "shut again on"
+            parts.append(f"{verb} {_fmt_short(d)}")
+        if len(parts) == 2:
+            listed_text = f"{parts[0]} and {parts[1]}"
+        else:
+            listed_text = ", ".join(parts[:-1]) + f", and {parts[-1]}"
+        if len(flips) > 3:
+            flips_text = (f"the gate flipped {len(flips)} times in the last "
+                          f"30 days, most recently {listed_text}")
+        else:
+            flips_text = (f"the gate flipped {len(flips)} times in the last "
+                          f"30 days. It {listed_text}")
+        last_direction = "shut" if window[-1]["gate"] is False else "open"
+        return (f"Because the gate whipsaws. As of {asof}: {flips_text}, and "
+                f"has stayed {last_direction} since." + WHIPSOW_TAIL)
+    if len(flips) == 1:
+        d, direction = flips[0]
+        verb = "shut" if direction == "shut" else "reopened"
+        state = "shut" if direction == "shut" else "open"
+        return (f"Because the gate whipsaws. As of {asof}: the gate flipped "
+                f"once in the last 30 days. It {verb} on {_fmt_short(d)} and "
+                f"has stayed {state} since." + WHIPSOW_TAIL)
+    return GENERIC_WHIPSOW
+
+
+def update_whipsaw_paragraph(index_path, data, as_of=None):
+    """Rewrite the whipsaw paragraph in index.html from scan data.
+
+    Non-blocking by design: any failure leaves the existing paragraph in
+    place and returns False; it never raises. After rewriting, re-parse the
+    paragraph and check it contains the latest scan date and the flip count;
+    on mismatch, restore the generic wording.
+    """
+    try:
+        with open(index_path, encoding="utf-8") as f:
+            html = f.read()
+        m = re.search(r'(<p id="whipsaw-example">)(.*?)(</p>)', html, re.S)
+        if not m:
+            return False
+        sentence = whipsaw_sentence(data["scans"], as_of=as_of)
+        latest = pd.Timestamp(as_of) if as_of else pd.Timestamp(
+            max(s["date"] for s in data["scans"]))
+        new_html = html[:m.start()] + m.group(1) + sentence + m.group(3) \
+            + html[m.end():]
+        # Re-parse check for data-driven frames: paragraph must contain the
+        # latest scan date and the flip count; otherwise restore generic.
+        if sentence != GENERIC_WHIPSOW:
+            check = re.search(r'<p id="whipsaw-example">(.*?)</p>',
+                              new_html, re.S)
+            flips = sum(1 for a, b in zip(
+                sorted(data["scans"], key=lambda s: s["date"]),
+                sorted(data["scans"], key=lambda s: s["date"])[1:])
+                if a["gate"] != b["gate"] and
+                latest - pd.Timedelta(days=30) <= pd.Timestamp(b["date"])
+                <= latest)
+            if not check or _fmt_short(latest) not in check.group(1) or \
+                    str(flips) not in check.group(1):
+                new_html = html[:m.start()] + m.group(1) + GENERIC_WHIPSOW \
+                    + m.group(3) + html[m.end():]
+        with open(index_path, "w", encoding="utf-8") as f:
+            f.write(new_html)
+        return True
+    except Exception:
+        return False
+
+
 def load_universe(constituents_path, meta):
     tickers, sectors = [], {}
     with open(constituents_path, newline="", encoding="utf-8") as f:
@@ -313,9 +442,14 @@ def main():
                     help="recompute one date and diff vs embedded DATA; writes nothing")
     ap.add_argument("--readme", default=None,
                     help="update the 'Latest scan:' line in README.md")
+    ap.add_argument("--whipsaw-dry-run", default=None, metavar="DATE",
+                    help="print the whipsaw paragraph as of DATE; writes nothing")
     args = ap.parse_args()
 
     data = load_data(args.index, args.data)
+    if args.whipsaw_dry_run:
+        print(whipsaw_sentence(data["scans"], as_of=args.whipsaw_dry_run))
+        return 0
     meta = data["meta"]
     tickers, sectors = load_universe(args.constituents, meta)
     last_date = max(s["date"] for s in data["scans"])
@@ -367,6 +501,12 @@ def main():
     spy_dates = sorted(d for d in dfs["SPY"].index if d > last_ts)
     if not spy_dates:
         print("no new trading days since last scan — nothing to do")
+        # Text step only: refresh the whipsaw paragraph from existing data.
+        # Non-blocking; a failure here never changes the exit code.
+        try:
+            update_whipsaw_paragraph(args.index, data)
+        except Exception:
+            pass
         return 0
     print(f"new trading days to add: {spy_dates[0].date()} .. {spy_dates[-1].date()} "
           f"({len(spy_dates)} days)")
@@ -392,13 +532,20 @@ def main():
         return 0
     data["scans"].sort(key=lambda s: s["date"])
     write_data(args.index, args.data, data)
+    # Text step runs AFTER scan data has landed, in its own try/except.
+    # It can never return non-zero or abort the workflow.
+    try:
+        if update_whipsaw_paragraph(args.index, data):
+            print("whipsaw paragraph updated")
+    except Exception:
+        pass
     latest = new_scans[-1]
     print(f"wrote {len(new_scans)} new scan(s); latest {latest['date']}, "
           f"gate {'OPEN' if latest['gate'] else 'SHUT'}")
     if args.readme and os.path.exists(args.readme):
         with open(args.readme, encoding="utf-8") as f:
             readme = f.read()
-        line = (f"Latest scan: {latest['date']} — "
+        line = (f"Latest scan: {latest['date']}: "
                 f"{'BUY THESE 6: ' + ', '.join(latest['top6']) if latest['top6'] else 'DO NOTHING'} "
                 f"(SPY ${latest['spy']} vs 200-day ${latest['spy200']}).")
         readme, n = re.subn(r"^Latest scan:.*$", line, readme,
