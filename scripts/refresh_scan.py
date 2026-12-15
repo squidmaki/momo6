@@ -606,7 +606,11 @@ def main():
         if scan is None:
             print(f"  {date.date()}: no SPY row, skipped")
             continue
-        if scan["universe"] < MIN_TICKERS or len(scan["leaders"]) < 10:
+        # Leaders = sectors with at least one trend-passing stock (max 11).
+        # In a weak market whole sectors can have none, so a low leader
+        # count is a real market signal, not bad data (2026-12-15: 9).
+        # Only abort below 6, where a MOMO6 top-6 cannot be formed.
+        if scan["universe"] < MIN_TICKERS or len(scan["leaders"]) < 6:
             print(f"  {date.date()}: validation failed "
                   f"(universe={scan['universe']}, leaders={len(scan['leaders'])})"
                   " — aborting, old scan untouched", file=sys.stderr)
