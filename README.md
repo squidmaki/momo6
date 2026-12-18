@@ -32,7 +32,7 @@ Nothing is saved or tracked. Each visitor runs it alone.
 
 ## Daily refresh
 
-Latest scan: 2026-12-17: DO NOTHING (SPY $719.14 vs 200-day $733.66).
+Latest scan: 2026-12-18: DO NOTHING (SPY $727.39 vs 200-day $733.92).
 
 This page is a snapshot that is refreshed every trading day by GitHub Actions
 (`.github/workflows/refresh-scan.yml`, Mon to Fri 22:00 UTC / 17:00 ET, after the
