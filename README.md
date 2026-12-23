@@ -32,7 +32,7 @@ Nothing is saved or tracked. Each visitor runs it alone.
 
 ## Daily refresh
 
-Latest scan: 2026-12-22: DO NOTHING (SPY $728.7 vs 200-day $732.17).
+Latest scan: 2026-12-23: BUY THESE 6: MRNA, OKTA, SN, TRGP, NUE, CBOE (SPY $734.44 vs 200-day $732.2).
 
 This page is a snapshot that is refreshed every trading day by GitHub Actions
 (`.github/workflows/refresh-scan.yml`, Mon to Fri 22:00 UTC / 17:00 ET, after the
