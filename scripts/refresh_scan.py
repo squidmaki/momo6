@@ -35,8 +35,11 @@ import argparse
 import concurrent.futures
 import io
 import json
+import email.utils
 import os
+import random
 import re
+import threading
 import sys
 import time
 
@@ -50,31 +53,144 @@ MIN_TICKERS = 450     # fail-safe: need at least this many tickers with data
 
 
 # ------------------------------------------------------------------- fetching
-def fetch_yahoo(ticker, start=START):
+# Rate-limit policy (2026-12-29 failure: Yahoo 429s at 8 workers, then a
+# per-ticker Stooq storm hit bot challenges/timeouts and only 436/504
+# tickers fetched). Yahoo requests are paced through one global gate;
+# a cluster of 429s opens a shared cooldown instead of every worker
+# retrying in sync. Missing tickers get a second, slower pass after a
+# cooldown. Stooq is a capped, sequential last resort used only when
+# the fail-safe minimum (or SPY) is still missing, with a circuit
+# breaker on bot challenges/timeouts. Formula/copy are untouched.
+YAHOO_HOSTS = ("query2.finance.yahoo.com", "query1.finance.yahoo.com")
+YAHOO_WORKERS_PASS1 = 4
+YAHOO_WORKERS_PASS2 = 2
+YAHOO_MIN_INTERVAL = 0.12      # seconds between Yahoo request starts
+YAHOO_TIMEOUT = 20
+SECOND_PASS_COOLDOWN = 60      # pause before retrying missing tickers
+STOOQ_TIMEOUT = 10
+STOOQ_MIN_INTERVAL = 1.0
+STOOQ_MAX_TICKERS = 80
+STOOQ_MAX_CONSECUTIVE_FAILURES = 3
+
+
+class RateLimited(RuntimeError):
+    def __init__(self, retry_after=None):
+        super().__init__("429 Too Many Requests")
+        self.retry_after = retry_after
+
+
+def parse_retry_after(value, now=None):
+    """Retry-After header -> seconds (delta or HTTP-date), else None."""
+    if not value:
+        return None
+    value = str(value).strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        when = email.utils.parsedate_to_datetime(value)
+        if when is None:
+            return None
+        now = now or email.utils.parsedate_to_datetime(
+            email.utils.formatdate(usegmt=True))
+        return max(0.0, (when - now).total_seconds())
+    except Exception:
+        return None
+
+
+def backoff_delay(attempt, retry_after=None, jitter=None):
+    """Jittered exponential backoff; Retry-After is a floor, capped."""
+    jitter = random.uniform(0, 1) if jitter is None else jitter
+    delay = min(60.0, 4.0 * (2 ** attempt)) + jitter * 2.0
+    if retry_after is not None:
+        delay = max(delay, min(float(retry_after), 180.0))
+    return delay
+
+
+class YahooGate:
+    """Global pacing + shared 429 cooldown for all Yahoo workers."""
+
+    def __init__(self, min_interval=YAHOO_MIN_INTERVAL,
+                 clock=time.monotonic, sleep=time.sleep):
+        self.min_interval = min_interval
+        self.clock = clock
+        self.sleep = sleep
+        self.lock = threading.Lock()
+        self.next_start = 0.0
+        self.cooldown_until = 0.0
+        self.consecutive_429 = 0
+        self.total_429 = 0
+
+    def acquire(self):
+        while True:
+            with self.lock:
+                now = self.clock()
+                wait = max(self.next_start, self.cooldown_until) - now
+                if wait <= 0:
+                    self.next_start = now + self.min_interval
+                    return
+            self.sleep(min(wait, 5.0))
+
+    def report_429(self, retry_after=None):
+        with self.lock:
+            self.consecutive_429 += 1
+            self.total_429 += 1
+            # First 429: short shared pause. A cluster escalates it,
+            # so workers stop hammering a host that is refusing us.
+            base = min(120.0, 15.0 * (2 ** min(self.consecutive_429 - 1, 3)))
+            if retry_after is not None:
+                base = max(base, min(float(retry_after), 180.0))
+            until = self.clock() + base + random.uniform(0, 3)
+            self.cooldown_until = max(self.cooldown_until, until)
+            return self.consecutive_429
+
+    def report_success(self):
+        with self.lock:
+            self.consecutive_429 = 0
+
+
+def _yahoo_once(ticker, host, start=START):
     p1 = int(pd.Timestamp(start).timestamp())
     p2 = int(pd.Timestamp("2030-01-01").timestamp())
-    url = (f"https://query2.finance.yahoo.com/v8/finance/chart/{ticker}"
+    url = (f"https://{host}/v8/finance/chart/{ticker}"
            f"?period1={p1}&period2={p2}&interval=1d&events=div,split")
+    r = requests.get(url, headers=UA, timeout=YAHOO_TIMEOUT)
+    if r.status_code == 429:
+        raise RateLimited(parse_retry_after(r.headers.get("Retry-After")))
+    r.raise_for_status()
+    res = r.json()["chart"]["result"][0]
+    ts = res["timestamp"]
+    q = res["indicators"]["quote"][0]
+    adj = res["indicators"].get("adjclose", [{}])[0].get("adjclose")
+    close = adj if adj else q["close"]
+    df = pd.DataFrame({"Close": close, "Volume": q["volume"]},
+                      index=pd.to_datetime(ts, unit="s", utc=True).tz_convert(None))
+    df.index = df.index.normalize()
+    df = df.dropna(subset=["Close"])
+    if len(df) >= 254:
+        return df
+    raise RuntimeError(f"only {len(df)} rows")
+
+
+def fetch_yahoo(ticker, gate=None, attempts=2, start=START, sleep=time.sleep):
+    """Yahoo with gate pacing, host alternation, jittered backoff."""
+    gate = gate or YahooGate()
     last = None
-    for attempt in range(3):
+    for attempt in range(attempts):
+        gate.acquire()
         try:
-            r = requests.get(url, headers=UA, timeout=30)
-            r.raise_for_status()
-            res = r.json()["chart"]["result"][0]
-            ts = res["timestamp"]
-            q = res["indicators"]["quote"][0]
-            adj = res["indicators"].get("adjclose", [{}])[0].get("adjclose")
-            close = adj if adj else q["close"]
-            df = pd.DataFrame({"Close": close, "Volume": q["volume"]},
-                              index=pd.to_datetime(ts, unit="s", utc=True).tz_convert(None))
-            df.index = df.index.normalize()
-            df = df.dropna(subset=["Close"])
-            if len(df) >= 254:
-                return df
-            raise RuntimeError(f"only {len(df)} rows")
-        except Exception as e:  # noqa: BLE001 - retry, then fall through
+            df = _yahoo_once(ticker, YAHOO_HOSTS[attempt % len(YAHOO_HOSTS)],
+                             start=start)
+            gate.report_success()
+            return df
+        except RateLimited as e:
             last = e
-            time.sleep(2 * (attempt + 1))
+            gate.report_429(e.retry_after)
+            if attempt + 1 < attempts:
+                sleep(backoff_delay(attempt, e.retry_after))
+        except Exception as e:  # noqa: BLE001 - retry, then give up
+            last = e
+            if attempt + 1 < attempts:
+                sleep(backoff_delay(attempt))
     raise RuntimeError(f"yahoo failed: {last}")
 
 
@@ -82,7 +198,7 @@ def fetch_stooq(ticker):
     import urllib.request
     url = f"https://stooq.com/q/d/l/?s={ticker.lower()}.us&i=d"
     req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=STOOQ_TIMEOUT) as resp:
         text = resp.read().decode()
     if "<html" in text[:200].lower():
         raise RuntimeError("stooq returned a bot-challenge page")
@@ -95,24 +211,79 @@ def fetch_stooq(ticker):
     return df
 
 
-def fetch_one(ticker):
-    try:
-        return ticker, fetch_yahoo(ticker)
-    except Exception as e1:
+def _yahoo_pass(tickers, gate, workers, attempts, sleep=time.sleep):
+    dfs, errors = {}, {}
+
+    def one(ticker):
         try:
-            return ticker, fetch_stooq(ticker)
-        except Exception as e2:
-            print(f"  {ticker}: yahoo failed ({e1}); stooq failed ({e2})",
-                  file=sys.stderr)
-            return ticker, None
+            return ticker, fetch_yahoo(ticker, gate=gate, attempts=attempts,
+                                       sleep=sleep), None
+        except Exception as e:  # noqa: BLE001
+            return ticker, None, e
 
-
-def fetch_all(tickers):
-    dfs = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-        for t, df in ex.map(fetch_one, tickers):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+        for ticker, df, err in ex.map(one, tickers):
             if df is not None:
-                dfs[t] = df
+                dfs[ticker] = df
+            else:
+                errors[ticker] = err
+    return dfs, errors
+
+
+def _stooq_fallback(missing, dfs, sleep=time.sleep):
+    """Sequential, capped Stooq rescue; circuit-breaks on challenges."""
+    # SPY first, then the rest; never storm Stooq for a full universe.
+    queue = sorted(missing, key=lambda t: (t != "SPY", t))[:STOOQ_MAX_TICKERS]
+    failures = 0
+    for i, ticker in enumerate(queue):
+        if i:
+            sleep(STOOQ_MIN_INTERVAL)
+        try:
+            dfs[ticker] = fetch_stooq(ticker)
+            failures = 0
+        except Exception as e:  # noqa: BLE001
+            failures += 1
+            print(f"  {ticker}: stooq failed ({e})", file=sys.stderr)
+            if failures >= STOOQ_MAX_CONSECUTIVE_FAILURES:
+                print("  stooq circuit breaker open; stopping fallback",
+                      file=sys.stderr)
+                break
+    return dfs
+
+
+def fetch_all(tickers, sleep=time.sleep):
+    gate = YahooGate(sleep=sleep)
+    dfs, errors = _yahoo_pass(tickers, gate, YAHOO_WORKERS_PASS1,
+                              attempts=2, sleep=sleep)
+    missing = [t for t in tickers if t not in dfs]
+    # Permanent short-history names (recent IPOs/spinoffs) will never
+    # pass 254 rows; do not burn a cooldown/second pass on them alone.
+    retryable = [t for t in missing
+                 if "only " not in str(errors.get(t, ""))]
+    print(f"yahoo pass 1: {len(dfs)}/{len(tickers)} fetched, "
+          f"{gate.total_429} rate-limit responses")
+    if retryable and (gate.total_429 or len(dfs) < MIN_TICKERS + 1
+                      or "SPY" in retryable):
+        print(f"cooling down {SECOND_PASS_COOLDOWN}s before second pass "
+              f"for {len(retryable)} tickers")
+        sleep(SECOND_PASS_COOLDOWN)
+        more, errors2 = _yahoo_pass(retryable, gate, YAHOO_WORKERS_PASS2,
+                                    attempts=3, sleep=sleep)
+        dfs.update(more)
+        errors.update(errors2)
+        print(f"yahoo pass 2: {len(dfs)}/{len(tickers)} fetched")
+    missing = [t for t in tickers if t not in dfs]
+    # Stooq only when the fail-safe is actually at risk. If Yahoo gave
+    # us >= MIN_TICKERS + SPY, a handful of missing names is the normal
+    # short-history tail, not a reason to trigger Stooq bot defenses.
+    if missing and ("SPY" in missing or len(dfs) - 1 < MIN_TICKERS):
+        print(f"stooq fallback for up to {STOOQ_MAX_TICKERS} of "
+              f"{len(missing)} missing tickers")
+        dfs = _stooq_fallback(missing, dfs, sleep=sleep)
+    for ticker in tickers:
+        if ticker not in dfs:
+            print(f"  {ticker}: {errors.get(ticker, 'fetch failed')}",
+                  file=sys.stderr)
     return dfs
 
 
