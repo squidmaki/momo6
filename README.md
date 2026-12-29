@@ -32,7 +32,7 @@ Nothing is saved or tracked. Each visitor runs it alone.
 
 ## Daily refresh
 
-Latest scan: 2026-12-28: BUY THESE 6: MRNA, OKTA, SN, VLO, NUE, CPAY (SPY $738.58 vs 200-day $733.25).
+Latest scan: 2026-12-29: BUY THESE 6: MRNA, OKTA, SN, VLO, NUE, CPAY (SPY $736.27 vs 200-day $733.66).
 
 This page is a snapshot that is refreshed every trading day by GitHub Actions
 (`.github/workflows/refresh-scan.yml`, Mon to Fri 22:00 UTC / 17:00 ET, after the
